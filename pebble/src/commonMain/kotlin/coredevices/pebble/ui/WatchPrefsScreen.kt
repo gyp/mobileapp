@@ -61,13 +61,22 @@ internal fun List<WatchPreference<*>>.hidePresetManagedBacklightPrefs(): List<Wa
     else filterNot { it.pref in PRESET_MANAGED_BACKLIGHT_PREFS }
 }
 
+// Mirrored to the watch from an app setting that already has its own control, so a
+// second one here would let the two disagree.
+private val APP_MANAGED_PREFS = setOf<WatchPref<*>>(
+    EnumWatchPref.WeatherUnits,
+)
+
+internal fun List<WatchPreference<*>>.hideAppManagedPrefs(): List<WatchPreference<*>> =
+    filterNot { it.pref in APP_MANAGED_PREFS }
+
 @Composable
 fun watchPrefs(): List<SettingsItem> {
     val libPebble = rememberLibPebble()
     val settings by libPebble.watchPrefs.collectAsState(emptyList())
     val quickLaunchOptions = quickLaunchOptions(libPebble)
     val mapped = remember(settings, quickLaunchOptions) {
-        settings.hidePresetManagedBacklightPrefs().map { item ->
+        settings.hidePresetManagedBacklightPrefs().hideAppManagedPrefs().map { item ->
             when (val pref = item.pref) {
                 is BoolWatchPref -> booleanPref(pref.castParent(item), libPebble)
                 is EnumWatchPref -> enumPref(pref.castParent(item), libPebble)
@@ -84,7 +93,9 @@ fun watchPrefs(): List<SettingsItem> {
         title = "Reset To Defaults?",
         text = "Reset all settings to defaults",
         onConfirm = {
-            settings.forEach { setting ->
+            // App-managed prefs are excluded: resetting one here would only desync it
+            // from the app setting that owns it until the next sync overwrote it again.
+            settings.hideAppManagedPrefs().forEach { setting ->
                 if (setting.value != setting.pref.defaultValue) {
                     @Suppress("UNCHECKED_CAST")
                     val pref = setting.pref as WatchPref<Any?>
@@ -115,6 +126,8 @@ fun WatchPref<*>.section(): Section = when (this) {
     BoolWatchPref.AmbientLightSensor -> Section.Display
     BoolWatchPref.BacklightMotion -> Section.Display
     EnumWatchPref.Language -> Section.Display
+    // Never rendered (hidden by hideAppManagedPrefs), but the when must stay exhaustive.
+    EnumWatchPref.WeatherUnits -> Section.Display
 //    ColorWatchPref.SettingsMenuHighlightColor -> Section.Display
 //    ColorWatchPref.AppMenuHighlightColor -> Section.Display
     EnumWatchPref.TextSize -> Section.Notifications

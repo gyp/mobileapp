@@ -13,6 +13,9 @@ import dev.jordond.compass.geocoder.Geocoder
 import dev.jordond.compass.geocoder.GeocoderResult
 import io.rebble.libpebblecommon.SystemAppIDs.WEATHER_APP_UUID
 import io.rebble.libpebblecommon.connection.LibPebble
+import io.rebble.libpebblecommon.database.dao.WatchPreference
+import io.rebble.libpebblecommon.database.entity.EnumWatchPref
+import io.rebble.libpebblecommon.database.entity.WeatherUnitsPref
 import io.rebble.libpebblecommon.database.entity.buildTimelinePin
 import io.rebble.libpebblecommon.packets.blobdb.TimelineIcon
 import io.rebble.libpebblecommon.packets.blobdb.TimelineItem
@@ -101,6 +104,16 @@ class WeatherFetcher(
             createTimelinePins(fetchedData)
         }
         libPebble.updateWeatherData(weatherAppData)
+        syncWeatherUnitsToWatch(units)
+    }
+
+    // The watch labels wind itself, so it needs to know which unit system the user
+    // picked. Pushed with every sync, and with the same [units] the data was built
+    // from, so the label can never describe a different unit than the values.
+    private fun syncWeatherUnitsToWatch(units: WeatherUnit) {
+        libPebble.setWatchPref(
+            WatchPreference(EnumWatchPref.WeatherUnits, units.asWatchPref())
+        )
     }
 
     private suspend fun getLocationsAndUpdateCurrentLocation(): List<WeatherLocationEntity> {
@@ -523,7 +536,19 @@ internal fun String.utcOffsetMinutes(): Int? {
     return sign * (hours * 60 + minutes)
 }
 
-/** The watch prints wind as "mph" literally, so metric responses (km/h) must be converted. */
+/** The watch's mirror of [WeatherUnit]; codes match the firmware's UnitsWeather enum. */
+internal fun WeatherUnit.asWatchPref(): WeatherUnitsPref = when (this) {
+    WeatherUnit.Metric -> WeatherUnitsPref.Metric
+    WeatherUnit.Imperial -> WeatherUnitsPref.Imperial
+    WeatherUnit.UkHybrid -> WeatherUnitsPref.UkHybrid
+}
+
+/**
+ * mph is the wire unit for wind: the weather record carries no unit tag, so the value has to
+ * mean the same thing on every firmware. Metric responses (km/h) are converted here; the watch
+ * converts back for display when [EnumWatchPref.WeatherUnits] says Metric. Older firmware
+ * printed "mph" literally, which is why this conversion cannot simply be dropped.
+ */
 internal fun Int?.toMph(units: WeatherUnit): Int? = when {
     this == null -> null
     units == WeatherUnit.Metric -> (this * 0.621371).roundToInt()
