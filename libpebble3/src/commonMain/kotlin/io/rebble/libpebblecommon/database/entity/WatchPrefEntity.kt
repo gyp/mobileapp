@@ -400,6 +400,16 @@ enum class WatchLanguage(override val code: UByte, override val displayName: Str
     Polish(9u, "Polski"),
 }
 
+// Mirrors the app's WeatherUnit setting so the watch can label weather quantities
+// the way the app does. Codes match the firmware's UnitsWeather enum. The watch
+// needs this because some quantities cannot be rendered unit-free the way
+// temperature is: the weather report has to print "mph" or "km/h" for wind.
+enum class WeatherUnitsPref(override val code: UByte, override val displayName: String) : WatchPrefEnum {
+    Metric(0u, "Metric"),
+    Imperial(1u, "Imperial"),
+    UkHybrid(2u, "Mixed (UK)"),
+}
+
 enum class EnumWatchPref(
     override val id: String,
     override val displayName: String,
@@ -520,6 +530,10 @@ enum class EnumWatchPref(
         defaultValue = WatchLanguage.Custom,
         options = WatchLanguage.entries,
     ),
+    // Owned by the app's Weather > Units setting, which mirrors it to the watch on
+    // every weather sync; hidden from the generic watch-prefs list so there is only
+    // one control. See hideAppManagedPrefs().
+    WeatherUnits("weatherUnits", "Weather Units", WeatherUnitsPref.Metric, WeatherUnitsPref.entries),
     ;
 
     override val type = WatchPrefType.TypeUInt8

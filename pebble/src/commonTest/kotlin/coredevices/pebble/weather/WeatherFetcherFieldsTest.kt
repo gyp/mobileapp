@@ -1,6 +1,7 @@
 package coredevices.pebble.weather
 
 import coredevices.util.WeatherUnit
+import io.rebble.libpebblecommon.database.entity.WeatherUnitsPref
 import io.rebble.libpebblecommon.weather.WeatherType
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,5 +44,18 @@ class WeatherFetcherFieldsTest {
         assertEquals(8, 8.toMph(WeatherUnit.Imperial))
         assertEquals(8, 8.toMph(WeatherUnit.UkHybrid))
         assertNull(null.toMph(WeatherUnit.Metric))
+    }
+
+    // The codes are a wire format shared with the firmware's UnitsWeather enum:
+    // changing one without the other silently mislabels wind on the watch.
+    @Test
+    fun mapsWeatherUnitToTheWatchPrefCodes() {
+        assertEquals(WeatherUnitsPref.Metric, WeatherUnit.Metric.asWatchPref())
+        assertEquals(WeatherUnitsPref.Imperial, WeatherUnit.Imperial.asWatchPref())
+        assertEquals(WeatherUnitsPref.UkHybrid, WeatherUnit.UkHybrid.asWatchPref())
+
+        assertEquals(0u.toUByte(), WeatherUnitsPref.Metric.code)
+        assertEquals(1u.toUByte(), WeatherUnitsPref.Imperial.code)
+        assertEquals(2u.toUByte(), WeatherUnitsPref.UkHybrid.code)
     }
 }
